@@ -1123,7 +1123,7 @@ function reseedSpeed() {
                 <span>Threshold</span>
                 <span class="font-mono text-amber-400">{{ signedDb(s.thresholdOffsetDb) }}</span>
               </div>
-              <USlider v-model="s.thresholdOffsetDb" :min="-12" :max="12" :step="1" />
+              <USlider v-model="s.thresholdOffsetDb" :min="-50" :max="12" :step="1" />
               <div class="mt-0.5 flex justify-between font-mono text-[10px] text-zinc-600"><span>weak / fading</span><span>noisy band</span></div>
               <p class="mt-1 text-xs leading-snug text-zinc-500">
                 Moves the amber mark on the meter. Down catches elements that fade under the gate; up stops static crashes keying it.
