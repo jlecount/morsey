@@ -484,6 +484,12 @@ describe('operator trims', () => {
     expect(up.state.threshold).toBeGreaterThan(decodeText(opts).state.threshold * 10)
   })
 
+  it('updates the meter threshold immediately when the offset moves below zero', () => {
+    const { decoder, state } = decodeText({ text: 'CQ CQ DE W1AW K', wpm: 20, snrDb: 10, seed: 32 })
+    decoder.configure({ thresholdOffsetDb: -1 })
+    expect(decoder.getState().threshold).toBeLessThan(state.threshold)
+  })
+
   it('letter break separates a sender who crowds letters together', () => {
     // 1.3-dit gaps inside letters and under 2 between them: too close for the
     // automatic boundary to find, so letters run together until the operator

@@ -727,6 +727,14 @@ export class CwDecoder {
     ) {
       this.configureDetector()
     }
+    if (
+      patch.thresholdMode !== undefined && patch.thresholdMode !== prev.thresholdMode ||
+      patch.manualThreshold !== undefined && patch.manualThreshold !== prev.manualThreshold ||
+      patch.minSnrDb !== undefined && patch.minSnrDb !== prev.minSnrDb ||
+      patch.thresholdOffsetDb !== undefined && patch.thresholdOffsetDb !== prev.thresholdOffsetDb
+    ) {
+      this.threshold = this.thresholdLevels().onLevel
+    }
     // Locking holds the *expected* speed — the number the operator set — not
     // whatever the tracker had drifted to at the moment of the click.
     const locked = patch.lockSpeed === true && !prev.lockSpeed
@@ -771,6 +779,33 @@ export class CwDecoder {
     // spend the gaps printing E and T; holding it is what an operator does with
     // a squelch knob. `signalMode` above is what brings it back down.
     this.aPeakRelease = emaCoeff(60000, dt)
+  }
+
+  private thresholdLevels(): { onLevel: number; offLevel: number } {
+    let onLevel: number
+    let offLevel: number
+    if (this.cfg.thresholdMode === 'manual') {
+      onLevel = this.cfg.manualThreshold
+      offLevel = onLevel * 0.7
+    } else {
+      const span = this.peak - this.floor
+      onLevel = Math.max(
+        this.floor + span * 0.5, // halfway up a signal we are already tracking
+        // Relax the CFAR gate once the histogram or a qualified burst shows a
+        // signal; a weak tone can sit only 4–5 σ above the noise.
+        this.sigma * (this.signalPresent || this.live ? CFAR_OPEN : CFAR_QUIET),
+        this.floor * Math.pow(10, this.cfg.minSnrDb / 20), // operator squelch
+        ABSOLUTE_FLOOR // digital silence must never key
+      )
+      offLevel = this.floor + span * 0.4
+      if (offLevel > onLevel * 0.9) offLevel = onLevel * 0.9
+      if (this.cfg.thresholdOffsetDb) {
+        const g = Math.pow(10, this.cfg.thresholdOffsetDb / 20)
+        onLevel = Math.max(ABSOLUTE_FLOOR, onLevel * g)
+        offLevel = Math.min(onLevel * 0.9, Math.max(ABSOLUTE_FLOOR * 0.7, offLevel * g))
+      }
+    }
+    return { onLevel, offLevel }
   }
 
   /** Re-seed timing from `initialWpm` (called on speed-prior changes and by `reset`). */
@@ -950,30 +985,7 @@ export class CwDecoder {
     if (this.peak < this.floor) this.peak = this.floor
 
     // --- decision with hysteresis ---
-    let onLevel: number
-    let offLevel: number
-    if (this.cfg.thresholdMode === 'manual') {
-      onLevel = this.cfg.manualThreshold
-      offLevel = onLevel * 0.7
-    } else {
-      const span = this.peak - this.floor
-      onLevel = Math.max(
-        this.floor + span * 0.5, // halfway up a signal we are already tracking
-        // CFAR gate against band noise — relaxed once something on frequency
-        // is known to be a signal: the histogram says so, or a burst of it
-        // passed the squelch and is being decoded
-        this.sigma * (this.signalPresent || this.live ? CFAR_OPEN : CFAR_QUIET),
-        this.floor * Math.pow(10, this.cfg.minSnrDb / 20), // operator squelch
-        ABSOLUTE_FLOOR // digital silence (or a far-off tone's sidelobe) must never key
-      )
-      offLevel = this.floor + span * 0.4
-      if (offLevel > onLevel * 0.9) offLevel = onLevel * 0.9
-      if (this.cfg.thresholdOffsetDb) {
-        const g = Math.pow(10, this.cfg.thresholdOffsetDb / 20)
-        onLevel = Math.max(ABSOLUTE_FLOOR, onLevel * g)
-        offLevel = Math.min(onLevel * 0.9, Math.max(ABSOLUTE_FLOOR * 0.7, offLevel * g))
-      }
-    }
+    const { onLevel, offLevel } = this.thresholdLevels()
     this.threshold = onLevel
     let raw = this.rawState
     let edgeAt = nowMs
