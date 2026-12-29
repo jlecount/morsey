@@ -490,6 +490,13 @@ describe('operator trims', () => {
     expect(decoder.getState().threshold).toBeLessThan(state.threshold)
   })
 
+  it('lets a negative offset move the quiet-band threshold below the safety floor', () => {
+    const { decoder, state } = decodeAudio(new Float32Array(FS))
+    expect(state.threshold).toBeCloseTo(0.005)
+    decoder.configure({ thresholdOffsetDb: -50 })
+    expect(decoder.getState().threshold).toBeCloseTo(0.001)
+  })
+
   it('letter break separates a sender who crowds letters together', () => {
     // 1.3-dit gaps inside letters and under 2 between them: too close for the
     // automatic boundary to find, so letters run together until the operator

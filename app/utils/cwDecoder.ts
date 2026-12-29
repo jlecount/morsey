@@ -349,13 +349,14 @@ const SIGMA_FROM_QUANTILE = Math.sqrt(-2 * Math.log(1 - SIGMA_QUANTILE))
 /** Rayleigh mean, in σ — what the meter calls the noise floor */
 const RAYLEIGH_MEAN = Math.sqrt(Math.PI / 2)
 /**
- * Nothing this quiet is keyed. −46 dBFS is 26 dB under the level the decode
- * page asks the operator to set, which is also the detector's sidelobe
- * rejection: without it, a strong carrier outside the passband leaks enough
- * to key the gate on a stream that is otherwise digital silence, where there
- * is no noise for the CFAR term to measure itself against.
+ * At neutral offset, nothing this quiet is keyed. −46 dBFS is 26 dB under the
+ * level the decode page asks the operator to set, and rejects detector
+ * sidelobes from a strong out-of-band carrier. A negative operator trim may
+ * lower this guard to the meter's −60 dBFS limit.
  */
 const ABSOLUTE_FLOOR = 0.005
+/** lowest auto gate the operator trim can request; matches the meter's −60 dBFS limit */
+const MIN_OFFSET_THRESHOLD = 0.001
 
 /** EMA coefficient for a time constant `tauMs` sampled every `dtMs` */
 function emaCoeff(tauMs: number, dtMs: number): number {
@@ -801,7 +802,8 @@ export class CwDecoder {
       if (offLevel > onLevel * 0.9) offLevel = onLevel * 0.9
       if (this.cfg.thresholdOffsetDb) {
         const g = Math.pow(10, this.cfg.thresholdOffsetDb / 20)
-        onLevel = Math.max(ABSOLUTE_FLOOR, onLevel * g)
+        const minimum = this.cfg.thresholdOffsetDb < 0 ? MIN_OFFSET_THRESHOLD : ABSOLUTE_FLOOR
+        onLevel = Math.max(minimum, onLevel * g)
         offLevel = Math.min(onLevel * 0.9, Math.max(ABSOLUTE_FLOOR * 0.7, offLevel * g))
       }
     }
