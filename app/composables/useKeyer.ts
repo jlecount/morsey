@@ -1,16 +1,19 @@
 import { KeyerEngine, type Contact } from '~/utils/keyerEngine'
-import type { KeyType, InputMethod } from '~/composables/useProgress'
+import type { KeyType } from '~/composables/useProgress'
 import { createContactMux, type ContactMux, type ContactSource } from '~/utils/contactMux'
-import { createLakeyInput, type LakeyInput, type LakeyMouseEvent } from '~/utils/lakeyInput'
+import type { InputMethod, KeyerInput, KeyerInputHost } from '~/utils/keyerInputs'
+import { createKeyboardInput } from '~/utils/keyerInputs/keyboard'
+import { createLakeyInput, type LakeyInput, type LakeyMouseEvent } from '~/utils/keyerInputs/lakey'
+import { createPicoInput, type PicoInput } from '~/utils/keyerInputs/pico'
 
 /**
  * Thin adapter between the pure keyer engine (app/utils/keyerEngine.ts —
  * all timing/decode state machines, unit-tested) and the app: it wires the
  * engine's events to Vue refs and the Web Audio sidetone, and feeds it
- * contact closures from the keyboard, the on-screen keys, a Lakey mouse
- * adapter (hardware/lakey) and the USB bridge (hardware/pico-bridge) over
- * Web Serial. A contact-ownership mux (utils/contactMux.ts) sits in front of
- * the engine so one source's release never opens a contact another holds.
+ * contact closures from the on-screen keys and the keyer inputs — keyboard,
+ * Lakey, USB bridge (utils/keyerInputs, which says how to add another). A
+ * contact-ownership mux (utils/contactMux.ts) sits in front of the engine so
+ * one source's release never opens a contact another holds.
  *
  * Everything here is module-level: the keyer bar and the send page share one
  * engine and one serial connection, which survives page navigation like a
@@ -31,18 +34,16 @@ const ringActive = ref(false)
 /** USB bridge health */
 const bridgeReady = ref(false)
 const bridgeEvents = ref(0)
-/** manual element log for fist analysis (straight key / bug dahs) */
+/** manual element log for fist analysis (straight key) */
 const fistLog = ref<{ el: '.' | '-', dur: number, gap: number }[]>([])
 
 let engine: KeyerEngine | null = null
-let keyboardAttached = false
 let watchersAttached = false
 let mux: ContactMux | null = null
-let lakey: LakeyInput | null = null
+let inputs: KeyerInputs | null = null
 
-// Web Serial handles (survive navigation)
-let serialPort: any = null
-let serialReader: any = null
+/** every input method has an adapter; Lakey and the bridge add their own controls */
+type KeyerInputs = Record<InputMethod, KeyerInput> & { lakey: LakeyInput, pico: PicoInput }
 
 export function useKeyer() {
   const { progress } = useProgress()
@@ -53,6 +54,8 @@ export function useKeyer() {
   )
   const keyType = computed<KeyType>(() => progress.value.settings.keyType)
   const inputMethod = computed<InputMethod>(() => progress.value.settings.inputMethod)
+  /** inputs that hold a connection, and whether it is up; the rest can't know */
+  const links = computed<Partial<Record<InputMethod, boolean>>>(() => ({ pico: serialConnected.value }))
   const dahThresholdMs = computed(() => {
     const s = progress.value.settings
     const nominal = (1.2 / s.sendWpm) * 1000
@@ -69,8 +72,7 @@ export function useKeyer() {
         config: () => {
           const s = progress.value.settings
           return {
-            // a single lever can't be squeezed, so it keys exactly like iambic A
-            keyType: s.keyType === 'single' ? 'iambic-a' : s.keyType,
+            keyType: s.keyType,
             paddleReverse: s.paddleReverse,
             sendWpm: s.sendWpm,
             debounceMs: s.debounceMs,
@@ -105,8 +107,8 @@ export function useKeyer() {
     // whatever the previous machine was doing (element in flight, held tone).
     watch(() => progress.value.settings.sendWpm, () => getEngine().resetCalibration())
     watch(keyType, () => { releaseAllContacts(); getEngine().reset() })
-    // leaving Lakey mid-closure must not leave its contact held
-    watch(inputMethod, m => { if (m !== 'lakey') lakey?.release() })
+    // an input that only listens while selected must not leave a contact held
+    watch(inputMethod, (_, prev) => inputs?.[prev].release())
   }
 
   // Every source goes through the mux: the engine and the LEDs see one
@@ -128,45 +130,61 @@ export function useKeyer() {
     }
     return mux
   }
-  function getLakey(): LakeyInput {
-    if (!lakey) {
-      lakey = createLakeyInput({
-        win: window,
-        doc: document,
-        down: c => getMux().down(c, 'lakey'),
-        up: c => getMux().up(c, 'lakey'),
-        enabled: () => progress.value.settings.inputMethod === 'lakey'
+  function getInputs(): KeyerInputs {
+    if (!inputs) {
+      const feed = (source: InputMethod): KeyerInputHost => ({
+        down: c => getMux().down(c, source),
+        up: c => getMux().up(c, source)
       })
+      inputs = {
+        keyboard: createKeyboardInput({
+          ...feed('keyboard'),
+          win: window,
+          keyType: () => progress.value.settings.keyType,
+          onClear: clear
+        }),
+        // a mouse has ordinary work to do, so Lakey only listens while selected
+        lakey: createLakeyInput({
+          ...feed('lakey'),
+          win: window,
+          doc: document,
+          enabled: () => progress.value.settings.inputMethod === 'lakey'
+        }),
+        pico: createPicoInput({
+          ...feed('pico'),
+          serial: () => (navigator as any).serial,
+          onState: (s) => {
+            serialConnected.value = s.connected
+            bridgeReady.value = s.ready
+            bridgeEvents.value = s.events
+          }
+        })
+      }
     }
-    return lakey
+    return inputs
   }
 
   /** open every held contact from every source (engine reset follows) */
   function releaseAllContacts() {
-    lakey?.release()
+    for (const input of Object.values(getInputs())) input.release()
     getMux().releaseAll()
-    tipActive.value = false
-    ringActive.value = false
   }
 
-  function contactDown(contact: Contact, source: ContactSource = 'screen') {
-    getMux().down(contact, source)
+  /** the on-screen keys */
+  function contactDown(contact: Contact) {
+    getMux().down(contact, 'screen')
   }
-  function contactUp(contact: Contact, source: ContactSource = 'screen') {
-    getMux().up(contact, source)
+  function contactUp(contact: Contact) {
+    getMux().up(contact, 'screen')
   }
 
   /** a Lakey capture surface's `mousedown` (client only) */
   function lakeyMouseDown(e: LakeyMouseEvent) {
-    if (import.meta.client) getLakey().mouseDown(e)
+    getInputs().lakey.mouseDown(e)
   }
-  /** page-wide handlers, attached with the keyboard ones (Send, QSO) */
-  function onPageMouseDown(e: MouseEvent) { getLakey().pageMouseDown(e) }
-  function onPageContextMenu(e: MouseEvent) { getLakey().contextMenu(e) }
-
   /** a capture surface unmounting or the panel swapping surfaces */
   function lakeyRelease() {
-    lakey?.release()
+    inputs?.lakey.release()
   }
 
   function clearFist() {
@@ -178,136 +196,18 @@ export function useKeyer() {
     decoded.value = ''
   }
 
-  // ---- Keyboard input ----------------------------------------------------------
-  // Straight: Space = the key. Other types: "[" / LeftCtrl = tip,
-  // "]" / RightCtrl = ring. USB keyers emulating keyboards land here too.
-
-  function keyFor(e: KeyboardEvent): Contact | null {
-    if (keyType.value === 'straight') {
-      return e.code === 'Space' ? 'tip' : null
-    }
-    if (e.code === 'BracketLeft' || e.code === 'ControlLeft') return 'tip'
-    if (e.code === 'BracketRight' || e.code === 'ControlRight') return 'ring'
-    return null
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.repeat) return
-    if (e.code === 'Backspace') {
-      e.preventDefault()
-      clear()
-      return
-    }
-    const contact = keyFor(e)
-    if (!contact) return
-    e.preventDefault()
-    contactDown(contact, 'keyboard')
-  }
-
-  function onKeyUp(e: KeyboardEvent) {
-    const contact = keyFor(e)
-    if (!contact) return
-    e.preventDefault()
-    contactUp(contact, 'keyboard')
-  }
-
+  /** a page that wants keying is showing: inputs that listen page-wide start */
   function attach() {
-    if (!import.meta.client || keyboardAttached) return
-    keyboardAttached = true
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
-    // Lakey is live wherever the keyboard is, not just inside a capture surface
-    window.addEventListener('mousedown', onPageMouseDown)
-    window.addEventListener('contextmenu', onPageContextMenu, true)
+    if (!import.meta.client) return
+    for (const input of Object.values(getInputs())) input.attach?.()
   }
 
   function detach() {
     if (!import.meta.client) return
-    keyboardAttached = false
-    window.removeEventListener('keydown', onKeyDown)
-    window.removeEventListener('keyup', onKeyUp)
-    window.removeEventListener('mousedown', onPageMouseDown)
-    window.removeEventListener('contextmenu', onPageContextMenu, true)
+    for (const input of Object.values(getInputs())) input.detach?.()
     releaseAllContacts()
     getEngine().reset()
-    // Serial stays connected across pages — like a rig staying plugged in
-  }
-
-  // ---- Web Serial (USB bridge) --------------------------------------------------
-  // The bridge is a dumb passthrough: it reports raw TIP/RING contact
-  // closures as text lines and knows nothing about morse.
-
-  function handleSerialLine(line: string) {
-    switch (line) {
-      case 'TIP_DOWN': bridgeEvents.value++; contactDown('tip', 'serial'); break
-      case 'TIP_UP': bridgeEvents.value++; contactUp('tip', 'serial'); break
-      case 'RING_DOWN': bridgeEvents.value++; contactDown('ring', 'serial'); break
-      case 'RING_UP': bridgeEvents.value++; contactUp('ring', 'serial'); break
-      case 'MORSEY_BRIDGE_READY': bridgeReady.value = true; break
-      // anything else: ignore
-    }
-  }
-
-  async function serialReadLoop() {
-    const decoder = new TextDecoder()
-    let buffer = ''
-    try {
-      while (serialPort?.readable) {
-        serialReader = serialPort.readable.getReader()
-        try {
-          while (true) {
-            const { value, done } = await serialReader.read()
-            if (done) break
-            buffer += decoder.decode(value, { stream: true })
-            let nl
-            while ((nl = buffer.indexOf('\n')) !== -1) {
-              handleSerialLine(buffer.slice(0, nl).trim())
-              buffer = buffer.slice(nl + 1)
-            }
-          }
-        } finally {
-          serialReader.releaseLock()
-          serialReader = null
-        }
-      }
-    } catch {
-      // Port gone (unplugged) — a cancel() from disconnectSerial also lands here
-    }
-  }
-
-  async function connectSerial(): Promise<string | null> {
-    if (!serialSupported.value) {
-      return 'Web Serial is not supported in this browser. Use Chrome or Edge, or a USB keyer that emulates a keyboard.'
-    }
-    try {
-      serialPort = await (navigator as any).serial.requestPort()
-      await serialPort.open({ baudRate: 115200 })
-      serialConnected.value = true
-      bridgeReady.value = false
-      bridgeEvents.value = 0
-      serialReadLoop()
-      return null
-    } catch (err: any) {
-      serialPort = null
-      return err?.message ?? 'Could not open serial port.'
-    }
-  }
-
-  function disconnectSerial() {
-    if (serialPort) {
-      const port = serialPort
-      serialPort = null // stop the read loop from re-acquiring a reader
-      if (serialReader) {
-        // cancel() releases the lock and unblocks read(); close after
-        try { serialReader.cancel().catch(() => {}).finally(() => port.close().catch(() => {})) }
-        catch { /* reader already gone */ }
-      } else {
-        try { port.close() } catch { /* already closed */ }
-      }
-    }
-    serialConnected.value = false
-    bridgeReady.value = false
-    getMux().releaseAll('serial') // an unplugged bridge can't send its TIP_UP
+    // The bridge stays connected across pages — like a rig staying plugged in
   }
 
   return {
@@ -327,14 +227,15 @@ export function useKeyer() {
     serialSupported,
     keyType,
     inputMethod,
+    links,
     lakeyMouseDown,
     lakeyRelease,
     attach,
     detach,
     contactDown,
     contactUp,
-    connectSerial,
-    disconnectSerial,
+    connectSerial: () => getInputs().pico.connect(),
+    disconnectSerial: () => getInputs().pico.disconnect(),
     clear
   }
 }

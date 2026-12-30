@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLakeyInput, lakeyContactFor, lakeyIgnores } from '../app/utils/lakeyInput'
+import { createLakeyInput, lakeyContactFor, lakeyIgnores } from '../app/utils/keyerInputs/lakey'
 import { createContactMux } from '../app/utils/contactMux'
 import { KeyerEngine, type KeyerConfig } from '../app/utils/keyerEngine'
 
@@ -103,7 +103,7 @@ describe('button mapping', () => {
       expect(e.defaultPrevented).toBe(true)
     }
     expect(h.out.engineDowns).toEqual([])
-    expect(h.lakey.listening()).toBe(false)
+    expect(h.listeners()).toBe(0)
   })
 
   it('prevents default on mapped presses (no selection, focus change, drag)', () => {
@@ -132,7 +132,7 @@ describe('button mapping', () => {
     h.setEnabled(false)
     h.press(0)
     expect(h.out.engineDowns).toEqual([])
-    expect(h.lakey.listening()).toBe(false)
+    expect(h.listeners()).toBe(0)
   })
 })
 
@@ -162,7 +162,7 @@ describe('release handling', () => {
     h.win.dispatchEvent(new Event('blur'))
     expect(h.mux.isHeld('tip')).toBe(false)
     expect(h.mux.isHeld('ring')).toBe(false)
-    expect(h.lakey.listening()).toBe(false)
+    expect(h.listeners()).toBe(0)
   })
 
   it('releases when the document becomes hidden, not when it is shown', () => {
@@ -175,14 +175,11 @@ describe('release handling', () => {
     expect(h.mux.isHeld('tip')).toBe(false)
   })
 
-  it('release() and dispose() open held contacts', () => {
+  it('release() opens held contacts', () => {
     const h = makeHarness()
     h.press(0)
     h.lakey.release()
     expect(h.mux.isHeld('tip')).toBe(false)
-    h.press(2)
-    h.lakey.dispose()
-    expect(h.mux.isHeld('ring')).toBe(false)
   })
 
   it('a late mouseup after a release does not open anything twice', () => {
@@ -213,8 +210,37 @@ describe('listener lifecycle', () => {
     const h = makeHarness()
     for (let i = 0; i < 50; i++) { h.press(0); h.release(0) }
     expect(h.listeners()).toBe(0)
-    h.press(0); h.lakey.dispose()
+    h.press(0); h.lakey.release()
     expect(h.listeners()).toBe(0)
+  })
+
+  it('attach listens page-wide until detach, which releases what is held', () => {
+    const h = makeHarness()
+    h.lakey.attach(); h.lakey.attach()
+    const idle = h.listeners()
+    expect(idle).toBeGreaterThan(0)
+    h.win.dispatchEvent(mouse('mousedown', 0))
+    expect(h.mux.isHeld('tip')).toBe(true)
+    h.release(0)
+    expect(h.listeners()).toBe(idle)
+    // the page-wide context menu guard outlives a closure
+    const menu = mouse('contextmenu', 2)
+    h.win.dispatchEvent(menu)
+    expect(menu.defaultPrevented).toBe(true)
+    h.win.dispatchEvent(mouse('mousedown', 0))
+    h.lakey.detach()
+    expect(h.mux.isHeld('tip')).toBe(false)
+    expect(h.listeners()).toBe(0)
+    h.win.dispatchEvent(mouse('mousedown', 0))
+    expect(h.mux.isHeld('tip')).toBe(false)
+  })
+
+  it('cancels the context menu anywhere while a surface press is held, without attach', () => {
+    const h = makeHarness()
+    h.press(2)
+    const menu = mouse('contextmenu', 2)
+    h.win.dispatchEvent(menu)
+    expect(menu.defaultPrevented).toBe(true)
   })
 
   it('a mouseup that stops propagation in a page handler still reaches us (capture)', () => {
@@ -251,11 +277,11 @@ describe('cross-source ownership', () => {
 
   it('releasing Lakey leaves serial and on-screen contacts alone', () => {
     const h = makeHarness()
-    h.mux.down('ring', 'serial')
+    h.mux.down('ring', 'pico')
     h.mux.down('tip', 'screen')
     h.press(0); h.press(2)
     h.lakey.release()
-    expect(h.mux.holds('ring', 'serial')).toBe(true)
+    expect(h.mux.holds('ring', 'pico')).toBe(true)
     expect(h.mux.holds('tip', 'screen')).toBe(true)
     expect(h.mux.isHeld('ring')).toBe(true)
   })

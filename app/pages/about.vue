@@ -38,12 +38,12 @@ const faq: Faq[] = [
   },
   {
     q: 'Can I use my own straight key or paddle?',
-    a: 'Yes. Any key with a 3.5 mm plug connects through a small USB bridge built from a Raspberry Pi Pico: plug the Pico into your computer, copy the provided main.py onto it, wire a 3.5 mm jack to two GPIO pins and ground, plug in your key, and press CONNECT in the keyer bar at the bottom of the screen. Straight key, bug, sideswiper, and iambic A or B paddles are all supported, with adjustable weight and debounce like a transceiver keyer menu. The step-by-step guide covers the wiring, flashing the Pico, connecting the key, and Linux serial-port setup. Lakey-compatible USB adapters that present as a mouse (such as the HAM CWUSB in Lakey mode) need no bridge at all: choose Lakey in the keyer bar, put the cursor in the capture area and key.',
+    a: 'Yes. Any key with a 3.5 mm plug connects through a small USB bridge built from a Raspberry Pi Pico: plug the Pico into your computer, copy the provided main.py onto it, wire a 3.5 mm jack to two GPIO pins and ground, plug in your key, then open the keyer bar at the bottom of the screen, choose Pico bridge as the input method and press CONNECT. Straight keys, bugs, sideswipers and single- or dual-lever paddles (iambic A or B) are all supported, with adjustable weight and debounce like a transceiver keyer menu. The step-by-step guide covers the wiring, flashing the Pico, connecting the key, and Linux serial-port setup. Lakey-compatible USB adapters that present as a mouse (such as the HAM CWUSB in Lakey mode) need no bridge at all: choose Lakey adapter as the input method in the keyer bar, put the cursor in the capture area and key. Adapters that emulate a keyboard, such as those made for VBand, work with the default Keyboard input method.',
     link: { href: BRIDGE_GUIDE, label: 'Pico key bridge setup guide' }
   },
   {
     q: 'Does it work on a phone or tablet?',
-    a: 'Yes. Morsey runs in any modern browser on iOS and Android and can be installed to the home screen as an app. The receive trainer, phrases, QSO simulator and the on-screen key all work with a finger. Connecting a physical key through the USB bridge uses the Web Serial API, which browsers currently offer only on desktop Chrome and Edge; a Lakey mouse-style adapter needs no special browser support.'
+    a: 'Yes. Morsey runs in any modern browser on iOS and Android and can be installed to the home screen as an app. The receive trainer, phrases, QSO simulator and the on-screen key all work with a finger. Connecting a physical key through the USB bridge uses the Web Serial API, which browsers currently offer only on desktop Chrome and Edge; a Lakey adapter is an ordinary USB mouse to the browser, so it does not need Web Serial.'
   },
   {
     q: 'Can Morsey decode Morse code from my radio?',

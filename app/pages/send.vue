@@ -105,9 +105,9 @@ function switchMode(m: SendMode) {
   audio.stop()
 }
 
-// ---- Fist analysis (manual keying only: straight key, bug dahs) --------------
+// ---- Fist analysis (manual keying only) --------------------------------------
 
-const manualKeying = computed(() => keyer.keyType.value === 'straight' || keyer.keyType.value === 'bug')
+const manualKeying = computed(() => keyer.keyType.value === 'straight')
 
 const fist = computed(() => {
   const log = keyer.fistLog.value
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Sending Practice</h1>
         <p class="mt-1 text-sm text-zinc-400">
-          Key with your keyboard, the on-screen key, a Lakey-compatible USB adapter, or a real key through the USB bridge.
+          Key with your keyboard, the on-screen key, a Lakey-compatible USB adapter, or a real key through the Pico bridge.
           Configure key type and speed in the <span class="font-mono text-xs uppercase tracking-wider text-emerald-400">keyer</span> bar below.
         </p>
       </div>

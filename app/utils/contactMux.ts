@@ -1,4 +1,5 @@
 import type { Contact } from '~/utils/keyerEngine'
+import type { InputMethod } from '~/utils/keyerInputs'
 
 /**
  * Source-aware contact ownership. Several inputs (keyboard, on-screen keys,
@@ -11,7 +12,8 @@ import type { Contact } from '~/utils/keyerEngine'
  * Pure: no Vue, no DOM, no clock.
  */
 
-export type ContactSource = 'keyboard' | 'serial' | 'screen' | 'lakey'
+/** every keyer input, plus the on-screen keys */
+export type ContactSource = InputMethod | 'screen'
 
 const CONTACTS: Contact[] = ['tip', 'ring']
 

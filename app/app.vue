@@ -63,7 +63,7 @@ useHead({
               'Farnsworth spacing per the ARRL formula',
               'Q-signals, prosigns and ham abbreviations in progressive tiers',
               'Sending practice with keyboard, on-screen key, or a real straight key / paddle via a Lakey-compatible adapter or USB bridge',
-              'Iambic A, iambic B, bug and straight-key modes with adjustable keyer feel',
+              'Iambic A, iambic B and straight-key modes with adjustable keyer feel',
               'Scripted first-QSO simulator',
               'Live CW decoder for your transceiver audio with spectrum display',
               'Simulated band conditions: QRN, QSB, QRM',

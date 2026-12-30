@@ -3,7 +3,7 @@
  * Capture surface for a Lakey-compatible USB Morse adapter, which presents as
  * a mouse (left contact = left button = tip, right contact = right button =
  * ring). Closures count only when the press starts inside this surface;
- * releases are handled on the window (utils/lakeyInput.ts) so leaving the
+ * releases are handled on the window (utils/keyerInputs/lakey.ts) so leaving the
  * surface mid-closure can't strand a contact. Everything else — the context
  * menu, text selection, dragging, middle-click autoscroll — is suppressed
  * inside it; the rest of the page's mouse behaviour is untouched.
@@ -12,6 +12,8 @@
  * (cursor inside) and contact activity, never a hardware "connected".
  */
 const props = defineProps<{ variant: 'bar' | 'panel' }>()
+
+import ContactLeds from './ContactLeds.vue'
 
 const keyer = useKeyer()
 const inside = ref(false)
