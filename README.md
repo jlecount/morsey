@@ -59,6 +59,10 @@ pnpm test           # keyer engine + CW decoder test suites
 
 Pushes to `main` deploy automatically to **GitHub Pages** via `.github/workflows/deploy.yml` (static `nuxt build --preset github_pages`, served from the custom domain **morsey.net**). One-time setup: in the repo settings, set **Pages → Source → GitHub Actions** and the custom domain.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass.
+
 ## License
 
 Morsey is free software, licensed under the **GNU Affero General Public License v3.0 or later** (see [LICENSE](LICENSE)). You may use, study, share and modify it. If you distribute a modified version, or run one for other people to use over a network, you must make your modified source available under the same license. This keeps Morsey free for everyone downstream.

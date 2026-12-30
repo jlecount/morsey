@@ -1,0 +1,54 @@
+name: CI
+
+# Runs on every pull request, forks included. The job names are the required
+# checks in the "main: pull requests" ruleset; rename one and merging blocks
+# until the ruleset is changed to match.
+#
+# Keep this on `pull_request`: `pull_request_target` would run a fork's code
+# with a token that can write to this repository.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # report every failure at once
+      matrix:
+        include:
+          - name: test
+            run: pnpm test
+          - name: typecheck
+            run: pnpm exec nuxt typecheck
+          - name: build
+            run: pnpm exec nuxt build --preset github_pages # as deploy.yml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+        env:
+          NUXT_APP_BASE_URL: /

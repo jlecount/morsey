@@ -1,0 +1,21 @@
+name: Feature or hardware support
+description: Suggest an improvement, or ask for a key or adapter to be supported
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like, and what would it help you do?
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: For a key or adapter, its name or a link, and what the computer sees when you press it (keyboard key, mouse button, serial port…).
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to work on this myself
