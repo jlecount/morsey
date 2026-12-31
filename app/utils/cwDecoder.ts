@@ -357,6 +357,20 @@ const RAYLEIGH_MEAN = Math.sqrt(Math.PI / 2)
 const ABSOLUTE_FLOOR = 0.005
 /** lowest auto gate the operator trim can request; matches the meter's −60 dBFS limit */
 const MIN_OFFSET_THRESHOLD = 0.001
+/**
+ * Range of the operator's threshold offset, dB. Down to −20 because the gate of
+ * a quiet input is already at `MIN_OFFSET_THRESHOLD` by −14, while on a signal
+ * at a normal level anything further puts the gate inside the band noise.
+ */
+export const THRESHOLD_OFFSET_MIN_DB = -20
+export const THRESHOLD_OFFSET_MAX_DB = 12
+
+/** a stored offset brought inside the slider's range (it once reached −50) */
+export function clampThresholdOffset(db: unknown): number {
+  return typeof db === 'number' && Number.isFinite(db)
+    ? clamp(db, THRESHOLD_OFFSET_MIN_DB, THRESHOLD_OFFSET_MAX_DB)
+    : 0
+}
 
 /** EMA coefficient for a time constant `tauMs` sampled every `dtMs` */
 function emaCoeff(tauMs: number, dtMs: number): number {

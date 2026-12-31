@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CwDecoder, MAX_WPM, MIN_WPM, charForPattern, PATTERN_TO_CHAR, type CwDecoderConfig } from '../app/utils/cwDecoder'
+import { CwDecoder, MAX_WPM, MIN_WPM, charForPattern, PATTERN_TO_CHAR, THRESHOLD_OFFSET_MIN_DB, THRESHOLD_OFFSET_MAX_DB, clampThresholdOffset, type CwDecoderConfig } from '../app/utils/cwDecoder'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderCw, renderRtty, noiseRmsForSnr, encodeWav16, decodeWav16, characterEndTimes, ITU_CHANNELS, SAMPLE_PRESETS, type CwSynthOptions } from '../app/utils/cwSynth'
@@ -495,6 +495,34 @@ describe('operator trims', () => {
     expect(state.threshold).toBeCloseTo(0.005)
     decoder.configure({ thresholdOffsetDb: -50 })
     expect(decoder.getState().threshold).toBeCloseTo(0.001)
+  })
+
+  it.each([-50, -54, -58])('copies a radio far too quiet for the neutral gate with the offset down (%i dBFS)', (dbfs) => {
+    const want = 'CQ CQ DE W1AW W1AW K'
+    const opts = { text: want, wpm: 20, snrDb: 15, seed: 33, amplitude: Math.pow(10, dbfs / 20) }
+    expect(decodeText(opts).text).toBe('')
+    expect(decodeText(opts, { thresholdOffsetDb: THRESHOLD_OFFSET_MIN_DB }).text).toBe(want)
+  })
+
+  it('still copies a clean signal at a normal level at the bottom of the offset range', () => {
+    const want = 'CQ CQ DE W1AW W1AW K'
+    expect(decodeText({ text: want, wpm: 20, snrDb: 20, seed: 34 }, { thresholdOffsetDb: THRESHOLD_OFFSET_MIN_DB }).text).toBe(want)
+  })
+
+  it('prints nothing from real band noise at the bottom of the offset range, at any level', () => {
+    const b = readFileSync(join(__dirname, 'fixtures/ft991a/991a-band-noise.wav'))
+    const { samples } = decodeWav16(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)
+    for (const gain of [1, 0.1, 0.01]) {
+      expect(decodeAudio(samples.map(x => x * gain), { thresholdOffsetDb: THRESHOLD_OFFSET_MIN_DB }).text).toBe('')
+    }
+  })
+
+  it('brings a stored offset from the old, wider slider into range', () => {
+    expect(clampThresholdOffset(-50)).toBe(THRESHOLD_OFFSET_MIN_DB)
+    expect(clampThresholdOffset(-12)).toBe(-12)
+    expect(clampThresholdOffset(99)).toBe(THRESHOLD_OFFSET_MAX_DB)
+    expect(clampThresholdOffset(undefined)).toBe(0)
+    expect(clampThresholdOffset(NaN)).toBe(0)
   })
 
   it('letter break separates a sender who crowds letters together', () => {
