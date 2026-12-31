@@ -57,6 +57,19 @@ const chooseState = ref<ChooseState>('idle')
 const target = ref('')
 const pickedAnswer = ref('')
 let advanceTimer: ReturnType<typeof setTimeout> | null = null
+let round = 0
+
+/**
+ * End the question in progress: silence it and drop what it still had planned.
+ * Stopping playback resumes whoever was awaiting it, so everything after an
+ * `await` checks that its round is still the current one.
+ */
+function endRound(): number {
+  if (advanceTimer) clearTimeout(advanceTimer)
+  advanceTimer = null
+  audio.stop()
+  return ++round
+}
 
 function pickChar(): string {
   const chars = unlockedChars.value
@@ -81,19 +94,24 @@ function pickChar(): string {
 }
 
 async function playNext() {
-  if (advanceTimer) clearTimeout(advanceTimer)
+  const mine = endRound()
   target.value = pickChar()
   pickedAnswer.value = ''
   chooseState.value = 'playing'
   await audio.playText(target.value)
-  if (chooseState.value === 'playing') chooseState.value = 'answering'
+  if (mine === round && chooseState.value === 'playing') chooseState.value = 'answering'
 }
 
 async function replay() {
   if (!target.value || chooseState.value === 'playing') return
-  chooseState.value = 'playing'
+  // already answered: hear it once more, then move on as usual
+  const answered = chooseState.value === 'correct' || chooseState.value === 'wrong'
+  const mine = endRound()
+  if (!answered) chooseState.value = 'playing'
   await audio.playText(target.value)
-  if (chooseState.value === 'playing') chooseState.value = 'answering'
+  if (mine !== round) return
+  if (answered) advanceTimer = setTimeout(playNext, 1400)
+  else chooseState.value = 'answering'
 }
 
 const answerable = computed(() =>
@@ -104,7 +122,7 @@ const answerable = computed(() =>
 
 async function answer(char: string) {
   if (!answerable.value) return
-  audio.stop() // cut any in-flight playback when answering early
+  const mine = endRound() // cut any in-flight playback when answering early
   pickedAnswer.value = char
   const correct = char === target.value
   sessionTotal.value++
@@ -127,8 +145,9 @@ async function answer(char: string) {
     // the character it actually was so the sound gets re-associated
     audio.playCue('bad')
     await new Promise(r => setTimeout(r, 300))
-    if (chooseState.value !== 'wrong') return
+    if (mine !== round) return
     await audio.playText(target.value)
+    if (mine !== round) return
     advanceTimer = setTimeout(playNext, 1400)
   }
 }
@@ -229,13 +248,15 @@ function submitCopy() {
 const justUnlocked = ref('')
 
 function switchMode(m: Mode) {
+  endRound()
   mode.value = m
+  chooseState.value = 'idle'
   copyState.value = 'idle'
   copyTarget.value = ''
-  audio.stop()
 }
 
 function unlockNext() {
+  endRound()
   advanceLesson()
   justUnlocked.value = unlockedChars.value[unlockedChars.value.length - 1] ?? ''
   chooseState.value = 'idle'
@@ -259,8 +280,7 @@ const gridChars = computed(() => unlockedChars.value)
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
-  if (advanceTimer) clearTimeout(advanceTimer)
-  audio.stop()
+  endRound()
 })
 </script>
 

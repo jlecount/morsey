@@ -1,0 +1,182 @@
+{
+  "scenarios": {
+    "machine-15-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-20-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-25-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-30-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-35-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-40-awgn12": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-20-awgn8": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-20-awgn5": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-20-awgn3": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-22-band10": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-28-kenwood12": {
+      "copy": 0.976,
+      "junk": 0
+    },
+    "machine-25-good15": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-25-moderate15": {
+      "copy": 0.93,
+      "junk": 0
+    },
+    "machine-25-poor15": {
+      "copy": 0.958,
+      "junk": 0
+    },
+    "machine-25-flutter15": {
+      "copy": 0.155,
+      "junk": 0
+    },
+    "machine-18-qsb": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-25-qrm": {
+      "copy": 1,
+      "junk": 0
+    },
+    "paddle-24": {
+      "copy": 1,
+      "junk": 0
+    },
+    "bug-20": {
+      "copy": 1,
+      "junk": 0
+    },
+    "novice-17": {
+      "copy": 1,
+      "junk": 0
+    },
+    "novice-13-band": {
+      "copy": 1,
+      "junk": 0
+    },
+    "farnsworth-20-10": {
+      "copy": 1,
+      "junk": 0
+    },
+    "machine-40-poor12": {
+      "copy": 0.707,
+      "junk": 0
+    },
+    "rtty-contest": {
+      "copy": null,
+      "junk": 0
+    },
+    "noise-only-band": {
+      "copy": null,
+      "junk": 0
+    }
+  },
+  "takes": {
+    "ft991a/991a-iota-cq.wav": {
+      "found": 1,
+      "chars": 62
+    },
+    "ft991a/991a-dennis-rig.wav": {
+      "found": 2,
+      "chars": 27
+    },
+    "ft991a/991a-wb3bvz-qth.wav": {
+      "found": 2,
+      "chars": 25
+    },
+    "ft991a/991a-dead-band.wav": {
+      "found": 1,
+      "chars": 6
+    },
+    "ft991a/991a-k5wva-579.wav": {
+      "found": 2,
+      "chars": 29
+    },
+    "ft991a/991a-pota-ke2mtk.wav": {
+      "found": 2,
+      "chars": 34
+    },
+    "ft991a/991a-pota-kg4exy.wav": {
+      "found": 2,
+      "chars": 33
+    },
+    "ft991a/991a-sota-w3pd029.wav": {
+      "found": 3,
+      "chars": 60
+    },
+    "ft991a/991a-w2lcq-rst.wav": {
+      "found": 2,
+      "chars": 33
+    },
+    "ft991a/991a-w2lcq-de.wav": {
+      "found": 1,
+      "chars": 10
+    },
+    "ts450s/ts450s-own-cq.wav": {
+      "found": 1,
+      "chars": 8
+    },
+    "ts450s/ts450s-kr4nzn-calls.wav": {
+      "found": 1,
+      "chars": 47
+    },
+    "ts450s/ts450s-rtty-pp5kp.wav": {
+      "found": 0,
+      "chars": 4
+    },
+    "ts450s/ts450s-static.wav": {
+      "found": 0,
+      "chars": 0
+    },
+    "cqww/cqww-sz1a-run.wav": {
+      "found": 5,
+      "chars": 83
+    },
+    "cqww/cqww-sz1a-kr4nzn.wav": {
+      "found": 2,
+      "chars": 38
+    },
+    "cqww/cqww-w1rcr-test.wav": {
+      "found": 5,
+      "chars": 54
+    },
+    "cqww/cqww-ve7uf-run.wav": {
+      "found": 5,
+      "chars": 59
+    },
+    "cqww/cqww-v47t-zf1a.wav": {
+      "found": 8,
+      "chars": 132
+    }
+  }
+}

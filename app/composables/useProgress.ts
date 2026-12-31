@@ -1,4 +1,5 @@
 import { PHRASE_TIERS } from '~/utils/abbreviations'
+import { dayKey } from '~/utils/day'
 import { KOCH_ORDER, TOTAL_LESSONS } from '~/utils/morse'
 import type { EngineKeyType } from '~/utils/keyerEngine'
 import { isInputMethod, type InputMethod } from '~/utils/keyerInputs'
@@ -15,6 +16,8 @@ export interface ProgressState {
   xp: number
   streakDays: number
   lastPracticeDay: string | null
+  /** `lastPracticeDay` is a local date; before Jan 2027 it was the UTC one */
+  localDays: boolean
   bestCombo: number
   totalAnswers: number
   totalCorrect: number
@@ -79,6 +82,7 @@ function defaultState(): ProgressState {
     xp: 0,
     streakDays: 0,
     lastPracticeDay: null,
+    localDays: true,
     bestCombo: 0,
     totalAnswers: 0,
     totalCorrect: 0,
@@ -126,7 +130,8 @@ function mergeSaved(saved: Partial<ProgressState>): ProgressState {
     settings,
     chars: saved.chars ?? {},
     phraseStreaks: saved.phraseStreaks ?? {},
-    history: saved.history ?? {}
+    history: saved.history ?? {},
+    localDays: saved.localDays ?? false
   }
 }
 
@@ -176,20 +181,35 @@ export function useProgress() {
     persistenceAttached = true
     // Load after hydration so server-rendered HTML (default state) matches the
     // first client render; the restore then updates reactively.
-    onNuxtReady(() => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        if (raw) progress.value = mergeSaved(JSON.parse(raw) as Partial<ProgressState>)
-      } catch {
-        // corrupted storage — start fresh
-      }
-      watch(progress, (val) => {
+    afterHydration(() => {
+      /** the state as this tab last saw it in storage, so taking it over is not a change to save back */
+      let known = ''
+      function restore() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(val))
+          const raw = localStorage.getItem(STORAGE_KEY)
+          if (!raw || raw === known) return
+          progress.value = mergeSaved(JSON.parse(raw) as Partial<ProgressState>)
+          known = JSON.stringify(progress.value)
+        } catch {
+          // corrupted storage — start fresh
+        }
+      }
+      restore()
+      watch(progress, (val) => {
+        const json = JSON.stringify(val)
+        if (json === known) return
+        known = json
+        try {
+          localStorage.setItem(STORAGE_KEY, json)
         } catch {
           // storage full/unavailable — training still works, just not persisted
         }
       }, { deep: true })
+      // Every save writes the whole state, so a second tab must pick up what the
+      // first one earned or its next answer would erase it. The event does not
+      // reach a tab the browser has frozen; that one catches up when shown.
+      window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) restore() })
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) restore() })
     })
   }
 
@@ -257,16 +277,21 @@ export function useProgress() {
   // ---- Mutations -----------------------------------------------------------
 
   function touchStreak() {
-    const today = new Date().toISOString().slice(0, 10)
     const p = progress.value
-    if (p.lastPracticeDay === today) return
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-    p.streakDays = p.lastPracticeDay === yesterday ? p.streakDays + 1 : 1
+    const today = dayKey()
+    const last = p.lastPracticeDay ?? ''
+    // "Tomorrow" is a day already counted, seen after flying west or left
+    // over from UTC dates
+    if (last === today || last === dayKey(1)) return
+    // A UTC date can also be a day behind (a morning in Tokyo), so the first
+    // step from one to a local date gets an extra day rather than end a streak
+    p.streakDays = last >= dayKey(p.localDays ? -1 : -2) && last < today ? p.streakDays + 1 : 1
     p.lastPracticeDay = today
+    p.localDays = true
   }
 
   function todayEntry() {
-    const key = new Date().toISOString().slice(0, 10)
+    const key = dayKey()
     const p = progress.value
     const entry = p.history[key] ?? { answers: 0, correct: 0, xp: 0 }
     p.history[key] = entry
