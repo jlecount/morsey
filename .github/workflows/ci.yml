@@ -63,12 +63,15 @@ jobs:
       # Part of `build`, so what is tested is the build that gets deployed
       - name: Install headless browsers
         if: matrix.name == 'build'
-        run: pnpm exec playwright-core install --with-deps --only-shell chromium firefox
+        # no --with-deps: the runner has Chrome and Firefox, so their libraries are there,
+        # and fetching them again once took longer than the whole job may
+        run: pnpm exec playwright-core install --only-shell chromium firefox
 
       # Firefox plays (and so decodes) nothing without a sound output; this gives it a virtual one
       - name: Start a virtual sound output
         if: matrix.name == 'build'
         run: |
+          sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1
 

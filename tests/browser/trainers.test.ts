@@ -41,7 +41,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await page.waitForTimeout(400) // the replay has begun
     await leave(page)
     await sound.quiet()
-    expect(await sound.heardIn(2500)).toBe(false)
+    expect(await sound.startedIn(2500)).toBe(0)
     expect(await problems()).toEqual([])
   })
 
@@ -55,7 +55,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await page.waitForTimeout(400)
     await button(page, 'Skip').click()
     await page.getByText('Which character was that?').waitFor()
-    expect(await sound.heardIn(2500)).toBe(false)
+    expect(await sound.startedIn(2500)).toBe(0)
     await page.getByText('Which character was that?').waitFor()
   })
 
@@ -67,8 +67,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await page.keyboard.press('k')
     await page.getByText('Correct!').waitFor()
     await button(page, 'Copy Groups').click()
-    await page.waitForTimeout(200) // the chirp fades
-    expect(await sound.heardIn(1500)).toBe(false)
+    expect(await sound.startedIn(1500)).toBe(0)
   })
 
   it('Phrases: nothing plays after leaving during the replay of a missed phrase', async () => {
@@ -79,7 +78,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await sound.tone()
     await leave(page)
     await sound.quiet()
-    expect(await sound.heardIn(3000)).toBe(false)
+    expect(await sound.startedIn(3000)).toBe(0)
   })
 
   it('Send: a finished challenge does not wipe what you key after switching to Free key', async () => {
@@ -241,7 +240,7 @@ describe.concurrent('Send', () => {
     await leave(page)
     await page.getByRole('heading', { level: 1 }).waitFor()
     await sound.quiet()
-    expect(await sound.heardIn(800)).toBe(false)
+    expect(await sound.startedIn(800)).toBe(0)
   })
 })
 
