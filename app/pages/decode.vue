@@ -9,7 +9,8 @@ useSeoMeta({
   ogDescription: 'Browser-based Morse decoder for rig audio: spectrum tuning, adaptive threshold, speed tracking.'
 })
 
-import { DEFAULT_DEVICE, isLive, type DecoderSource } from '~/composables/useCwStreamDecoder'
+import { isLive, type DecoderSource } from '~/composables/useCwStreamDecoder'
+import { DEFAULT_DEVICE } from '~/utils/decodeSettings'
 
 /**
  * Stream decoding — a live CW terminal fed by the rig's audio.
@@ -632,7 +633,7 @@ function reseedSpeed() {
       the left wrapper dissolves (`contents`) and `order` stacks spectrum → terminal →
       configuration.
     -->
-    <div class="grid items-start gap-6 lg:grid-cols-2">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
       <div class="contents lg:block lg:space-y-6">
       <div class="order-1 lg:order-none">
         <!-- Signal display -->
@@ -896,7 +897,7 @@ function reseedSpeed() {
                 :items="inputItems"
                 value-key="value"
                 size="sm"
-                class="flex-1"
+                class="min-w-0 flex-1"
                 icon="i-lucide-audio-lines"
               />
               <UButton

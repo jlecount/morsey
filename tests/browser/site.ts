@@ -2,9 +2,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromium, firefox, type Browser, type BrowserContextOptions, type Page } from 'playwright-core'
 
-/** The production build, served the way GitHub Pages serves it, in headless Chromium. */
+/** The production build, served the way GitHub Pages serves it, in a headless browser. */
+
+export const FIREFOX = process.env.BROWSER === 'firefox'
 
 const ROOT = join(__dirname, '../../.output/public')
 const TYPES: Record<string, string> = {
@@ -32,14 +34,15 @@ export async function startSite() {
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  browser = await chromium.launch({
-    args: [
-      '--autoplay-policy=no-user-gesture-required',
-      // the decode page listens on arrival: give it a pretend input, not a permission prompt
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream'
-    ]
-  })
+  // sound without a click first, and a pretend input instead of a permission
+  // prompt (the decode page listens on arrival)
+  browser = FIREFOX
+    ? await firefox.launch({
+        firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true }
+      })
+    : await chromium.launch({
+        args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+      })
 }
 
 export async function stopSite() {
@@ -53,8 +56,10 @@ export async function stopSite() {
  * crash while a page starts is none of those: Nuxt catches it without a word
  * and swaps in its "500" page, so that is asked for separately.
  */
-export async function visit(path: string, stored: Record<string, unknown> = {}): Promise<{ page: Page, problems: () => Promise<string[]> }> {
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })
+export async function visit(
+  path: string, stored: Record<string, unknown> = {}, options: BrowserContextOptions = {}
+): Promise<{ page: Page, problems: () => Promise<string[]> }> {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, ...options })
   context.setDefaultTimeout(10_000)
   // only our own build is under test: the analytics script becomes an empty one
   await context.route(url => url.origin !== base, route => route.fulfill({ contentType: 'text/javascript', body: '' }))
