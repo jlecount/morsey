@@ -153,7 +153,7 @@ onMounted(() => {
   // Listening is the page's resting state: a live source starts on arrival
   // (after the remembered device has loaded), so the rig is decoding as soon
   // as the browser grants the input. A file has nothing to play until chosen.
-  onNuxtReady(() => {
+  afterHydration(() => {
     if (!dec.listening.value && isLive(dec.source.value)) toggle()
   })
 })

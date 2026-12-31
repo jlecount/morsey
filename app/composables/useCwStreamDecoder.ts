@@ -387,7 +387,7 @@ export function useCwStreamDecoder() {
   // ---- settings persistence (after hydration, like useProgress) ----
   if (import.meta.client && !settingsLoaded) {
     settingsLoaded = true
-    onNuxtReady(() => {
+    afterHydration(() => {
       canSelectOutput.value = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype
       try {
         const log = localStorage.getItem(LOG_KEY)
