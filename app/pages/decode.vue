@@ -382,6 +382,9 @@ function pct(level: number) {
 const m = dec.meter
 const wpmText = computed(() => (dec.listening.value || dec.text.value ? Math.round(m.value.wpm).toString() : '—'))
 const snrText = computed(() => (m.value.floor > 0 ? `${Math.round(m.value.snrDb)} dB` : '—'))
+const gateLevelDbfs = computed(() => (
+  m.value.threshold > 0 ? `${(20 * Math.log10(m.value.threshold)).toFixed(1)} dBFS` : '— dBFS'
+))
 const ratio = computed(() => (m.value.dahMs / m.value.ditMs).toFixed(1))
 
 // ---- Element timing bar ------------------------------------------------------------
@@ -1120,13 +1123,13 @@ function reseedSpeed() {
           <div class="space-y-4">
             <div v-if="s.thresholdMode === 'auto'">
               <div class="mb-1 flex items-center justify-between text-sm">
-                <span>Threshold</span>
-                <span class="font-mono text-amber-400">{{ signedDb(s.thresholdOffsetDb) }}</span>
+                <span>Threshold offset</span>
+                <span class="font-mono text-amber-400">{{ signedDb(s.thresholdOffsetDb) }} · gate {{ gateLevelDbfs }}</span>
               </div>
-              <USlider v-model="s.thresholdOffsetDb" :min="-12" :max="12" :step="1" />
+              <USlider v-model="s.thresholdOffsetDb" :min="-50" :max="12" :step="1" />
               <div class="mt-0.5 flex justify-between font-mono text-[10px] text-zinc-600"><span>weak / fading</span><span>noisy band</span></div>
               <p class="mt-1 text-xs leading-snug text-zinc-500">
-                Moves the amber mark on the meter. Down catches elements that fade under the gate; up stops static crashes keying it.
+                Relative to the automatic gate, not an absolute dBFS setting. Lower it to catch fading elements; raise it to reject noise.
               </p>
             </div>
             <div>

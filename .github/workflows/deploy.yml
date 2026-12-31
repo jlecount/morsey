@@ -15,36 +15,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run tests
-        run: pnpm test
-
-      - name: Build static site
-        run: pnpm exec nuxt build --preset github_pages
-        env:
-          # Served from the custom domain root (morsey.net), not /<repo>/
-          NUXT_APP_BASE_URL: /
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: .output/public
+  # The same checks as a pull request; their build is what gets deployed
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      pages-artifact: true
 
   deploy:
-    needs: build
+    needs: checks
     runs-on: ubuntu-latest
     environment:
       name: github-pages
