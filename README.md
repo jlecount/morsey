@@ -57,7 +57,11 @@ pnpm test           # keyer engine + CW decoder test suites
 
 ## Deployment
 
-Pushes to `main` deploy automatically to **GitHub Pages** via `.github/workflows/deploy.yml` (static `nuxt build --preset github_pages`, served from the custom domain **morsey.net**). One-time setup: in the repo settings, set **Pages → Source → GitHub Actions** and the custom domain.
+Merges to `main` run the same checks as a pull request and then deploy to **GitHub Pages** via `.github/workflows/deploy.yml` (static `nuxt build --preset github_pages`, served from the custom domain **morsey.net**). One-time setup: in the repo settings, set **Pages → Source → GitHub Actions** and the custom domain.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup and the checks a pull request has to pass.
 
 ## License
 
