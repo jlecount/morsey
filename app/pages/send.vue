@@ -98,6 +98,7 @@ watch(keyer.decoded, (val) => {
 })
 
 function switchMode(m: SendMode) {
+  if (advanceTimer) clearTimeout(advanceTimer) // the next target belongs to the old mode
   sendMode.value = m
   challengeState.value = 'idle'
   target.value = ''
