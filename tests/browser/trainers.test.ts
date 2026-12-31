@@ -22,7 +22,11 @@ const lesson = (n: number) => ({ koch: { lesson: n, window: [], attemptsInLesson
 
 /** make every random pick the first candidate */
 const pickFirst = (page: Page) => page.evaluate(() => { Math.random = () => 0 })
-const go = (page: Page, name: string) => page.locator('header').getByRole('link', { name }).first().click()
+/** leave for Stats, and be there: until then the old page may rightly still be playing */
+async function leave(page: Page) {
+  await page.locator('header').getByRole('link', { name: 'Stats' }).first().click()
+  await page.getByRole('heading', { name: 'Stats', exact: true, level: 1 }).waitFor()
+}
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
 
 describe.concurrent('leaving in the middle of a question', () => {
@@ -35,7 +39,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await page.keyboard.press('m')
     await page.getByText('It was K').waitFor()
     await page.waitForTimeout(400) // the replay has begun
-    await go(page, 'Stats')
+    await leave(page)
     await sound.quiet()
     expect(await sound.heardIn(2500)).toBe(false)
     expect(await problems()).toEqual([])
@@ -73,7 +77,7 @@ describe.concurrent('leaving in the middle of a question', () => {
     await pickFirst(page)
     await missPhrase(page)
     await sound.tone()
-    await go(page, 'Stats')
+    await leave(page)
     await sound.quiet()
     expect(await sound.heardIn(3000)).toBe(false)
   })
@@ -234,7 +238,7 @@ describe.concurrent('Send', () => {
     const sound = await listen(page)
     await page.keyboard.down('Space')
     await sound.tone()
-    await go(page, 'Stats')
+    await leave(page)
     await page.getByRole('heading', { level: 1 }).waitFor()
     await sound.quiet()
     expect(await sound.heardIn(800)).toBe(false)

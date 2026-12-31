@@ -65,6 +65,13 @@ jobs:
         if: matrix.name == 'build'
         run: pnpm exec playwright-core install --with-deps --only-shell chromium firefox
 
+      # Firefox plays (and so decodes) nothing without a sound output; this gives it a virtual one
+      - name: Start a virtual sound output
+        if: matrix.name == 'build'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+
       - name: Browser tests
         if: matrix.name == 'build'
         run: pnpm run test:browser
