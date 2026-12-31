@@ -1126,10 +1126,10 @@ function reseedSpeed() {
                 <span>Threshold offset</span>
                 <span class="font-mono text-amber-400">{{ signedDb(s.thresholdOffsetDb) }} · gate {{ gateLevelDbfs }}</span>
               </div>
-              <USlider v-model="s.thresholdOffsetDb" :min="-50" :max="12" :step="1" />
+              <USlider v-model="s.thresholdOffsetDb" :min="THRESHOLD_OFFSET_MIN_DB" :max="THRESHOLD_OFFSET_MAX_DB" :step="1" />
               <div class="mt-0.5 flex justify-between font-mono text-[10px] text-zinc-600"><span>weak / fading</span><span>noisy band</span></div>
               <p class="mt-1 text-xs leading-snug text-zinc-500">
-                Relative to the automatic gate, not an absolute dBFS setting. Lower it to catch fading elements; raise it to reject noise.
+                Moves the amber mark on the meter, relative to the automatic gate. Lower it for a quiet radio or fading elements, raise it to reject noise. Put it back to ±0 for a radio at a normal level: there a low gate lets the noise in.
               </p>
             </div>
             <div>
