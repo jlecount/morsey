@@ -1,4 +1,4 @@
-import { CwDecoder, DEFAULT_DECODER_CONFIG, type CwDecoderConfig, type CwDecoderState } from '~/utils/cwDecoder'
+import { CwDecoder, DEFAULT_DECODER_CONFIG, clampThresholdOffset, type CwDecoderConfig, type CwDecoderState } from '~/utils/cwDecoder'
 import { highlightCw } from '~/utils/cwHighlight'
 import { toInt16, wavHeader16 } from '~/utils/cwSynth'
 import { MonitorAgc, MONITOR_AGC_LOOKAHEAD_MS } from '~/utils/monitorAgc'
@@ -407,7 +407,9 @@ export function useCwStreamDecoder() {
             stored.monitorAgc = false
             stored.levellerDefaultOff = true
           }
-          settings.value = { ...defaultSettings(), ...stored }
+          const merged = { ...defaultSettings(), ...stored }
+          merged.thresholdOffsetDb = clampThresholdOffset(merged.thresholdOffsetDb)
+          settings.value = merged
         }
         for (const k of ['lineDeviceId', 'micDeviceId', 'outputDeviceId'] as const) {
           if (!settings.value[k]) settings.value[k] = DEFAULT_DEVICE
@@ -478,7 +480,12 @@ export function useCwStreamDecoder() {
   }
 
   function applySettings(s: DecodeSettings) {
-    decoder?.configure(toEngineConfig(s))
+    if (decoder) {
+      decoder.configure(toEngineConfig(s))
+      // the frame loop only runs while listening; stopped, the meter's gate mark
+      // still has to follow the threshold controls
+      if (!listening.value) meter.value = decoder.getState()
+    }
     if (filterNode && ctx) {
       filterNode.frequency.setTargetAtTime(s.centerHz, ctx.currentTime, 0.02)
       filterNode.Q.setTargetAtTime(prefilterQ(s), ctx.currentTime, 0.02)

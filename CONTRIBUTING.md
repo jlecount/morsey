@@ -27,9 +27,12 @@ These are the checks that must pass before a merge:
 pnpm test
 pnpm exec nuxt typecheck
 pnpm run generate
+pnpm run test:browser       # opens the build from the line above in headless Chromium
 ```
 
-- Add or update tests for behaviour you change. Keyer and decoder logic is plain TypeScript in `app/utils/` with tests in `tests/`.
+The browser tests need Playwright's Chromium once: `pnpm exec playwright-core install --only-shell chromium`.
+
+- Add or update tests for behaviour you change. Keyer and decoder logic is plain TypeScript in `app/utils/` with tests in `tests/`. Something that only breaks on the page (a button, a readout, saved state) belongs in `tests/browser/`.
 - If you change the stream decoder, run `pnpm run bench` before and after and include both results.
 - Try your change in a browser, and say which one. If it involves hardware, say what you tested with and what you could not test.
 - Update the docs that describe what you changed.
