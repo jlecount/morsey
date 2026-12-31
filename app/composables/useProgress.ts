@@ -173,20 +173,35 @@ export function useProgress() {
     persistenceAttached = true
     // Load after hydration so server-rendered HTML (default state) matches the
     // first client render; the restore then updates reactively.
-    onNuxtReady(() => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-        if (raw) progress.value = mergeSaved(JSON.parse(raw) as Partial<ProgressState>)
-      } catch {
-        // corrupted storage — start fresh
-      }
-      watch(progress, (val) => {
+    afterHydration(() => {
+      /** the state as this tab last saw it in storage, so taking it over is not a change to save back */
+      let known = ''
+      function restore() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(val))
+          const raw = localStorage.getItem(STORAGE_KEY)
+          if (!raw || raw === known) return
+          progress.value = mergeSaved(JSON.parse(raw) as Partial<ProgressState>)
+          known = JSON.stringify(progress.value)
+        } catch {
+          // corrupted storage — start fresh
+        }
+      }
+      restore()
+      watch(progress, (val) => {
+        const json = JSON.stringify(val)
+        if (json === known) return
+        known = json
+        try {
+          localStorage.setItem(STORAGE_KEY, json)
         } catch {
           // storage full/unavailable — training still works, just not persisted
         }
       }, { deep: true })
+      // Every save writes the whole state, so a second tab must pick up what the
+      // first one earned or its next answer would erase it. The event does not
+      // reach a tab the browser has frozen; that one catches up when shown.
+      window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) restore() })
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) restore() })
     })
   }
 

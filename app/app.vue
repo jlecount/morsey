@@ -116,8 +116,10 @@ const pageLinks = [
   { to: '/stats', label: 'Stats', icon: 'i-lucide-activity' }
 ]
 
+// nine links share a phone's width, so the longest label is shortened
 const mobileLinks = [
-  ...pageLinks,
+  { ...pageLinks[0]!, label: 'Home' },
+  ...pageLinks.slice(1),
   { to: '/reference', label: 'Reference', icon: 'i-lucide-book-open' },
   { to: '/settings', label: 'Settings', icon: 'i-lucide-settings-2' }
 ]
@@ -202,12 +204,12 @@ const mobileLinks = [
           </div>
         </div>
 
-        <nav class="flex items-center justify-around border-t border-zinc-800/80 px-1 py-1.5 sm:hidden">
+        <nav class="flex items-center justify-between overflow-x-auto border-t border-zinc-800/80 px-1 py-1.5 sm:hidden">
           <NuxtLink
             v-for="link in mobileLinks"
             :key="link.to"
             :to="link.to"
-            class="flex flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] text-zinc-400"
+            class="flex flex-col items-center gap-0.5 rounded-md px-0.5 py-1 text-[10px] text-zinc-400"
             active-class="!text-emerald-400"
             :aria-label="link.label"
           >

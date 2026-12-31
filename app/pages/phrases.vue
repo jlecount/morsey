@@ -31,6 +31,15 @@ const combo = ref(0)
 const lastXpGain = ref(0)
 const showStudyList = ref(false)
 let advanceTimer: ReturnType<typeof setTimeout> | null = null
+let round = 0
+
+/** End the question in progress — see the same function in learn.vue */
+function endRound(): number {
+  if (advanceTimer) clearTimeout(advanceTimer)
+  advanceTimer = null
+  audio.stop()
+  return ++round
+}
 
 // Follow the newest unlocked tier until the user picks one themselves.
 // A watcher (not onMounted) because progress loads from localStorage AFTER
@@ -85,25 +94,31 @@ function buildOptions(correct: Phrase): Phrase[] {
 }
 
 async function playNext() {
-  if (advanceTimer) clearTimeout(advanceTimer)
+  const mine = endRound()
   target.value = pickPhrase()
   options.value = buildOptions(target.value)
   picked.value = ''
   typed.value = ''
   quizState.value = 'playing'
   await audio.playText(target.value.send)
-  if (quizState.value === 'playing') quizState.value = 'answering'
+  if (mine === round && quizState.value === 'playing') quizState.value = 'answering'
 }
 
 async function replay() {
   if (!target.value || quizState.value === 'playing') return
-  quizState.value = 'playing'
+  // already answered: hear it once more, then move on as usual
+  const answered = quizState.value === 'correct' || quizState.value === 'wrong'
+  const mine = endRound()
+  if (!answered) quizState.value = 'playing'
   await audio.playText(target.value.send)
-  if (quizState.value === 'playing') quizState.value = 'answering'
+  if (mine !== round) return
+  if (answered) advanceTimer = setTimeout(playNext, 2000)
+  else quizState.value = 'answering'
 }
 
 async function settle(correct: boolean) {
   if (!target.value) return
+  const mine = endRound()
   recordPhraseAnswer(target.value.abbr, correct)
   if (correct) {
     combo.value++
@@ -117,6 +132,7 @@ async function settle(correct: boolean) {
     lastXpGain.value = 0
     quizState.value = 'wrong'
     await audio.playText(target.value.send)
+    if (mine !== round) return
     advanceTimer = setTimeout(playNext, 2000)
   }
 }
@@ -137,17 +153,16 @@ function selectTier(i: number) {
   if (i >= unlockedTierCount.value) return
   userPickedTier.value = true
   activeTierIndex.value = i
+  endRound()
   quizState.value = 'idle'
   target.value = null
-  audio.stop()
 }
 
 /** Streak state of the phrase just answered, for the feedback line. */
 const targetStreak = computed(() => (target.value ? streakFor(target.value) : 0))
 
 onBeforeUnmount(() => {
-  if (advanceTimer) clearTimeout(advanceTimer)
-  audio.stop()
+  endRound()
 })
 </script>
 
