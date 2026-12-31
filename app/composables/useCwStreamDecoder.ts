@@ -1,6 +1,8 @@
-import { CwDecoder, DEFAULT_DECODER_CONFIG, clampThresholdOffset, type CwDecoderConfig, type CwDecoderState } from '~/utils/cwDecoder'
+import { CwDecoder, type CwDecoderState } from '~/utils/cwDecoder'
 import { highlightCw } from '~/utils/cwHighlight'
 import { toInt16, wavHeader16 } from '~/utils/cwSynth'
+import { DEFAULT_DEVICE, defaultDecodeSettings, prefilterQ, restoreDecodeSettings, toEngineConfig, type DecodeSettings } from '~/utils/decodeSettings'
+import { signalReport, type SignalReport } from '~/utils/signalReport'
 import { MonitorAgc, MONITOR_AGC_LOOKAHEAD_MS } from '~/utils/monitorAgc'
 
 /**
@@ -55,47 +57,6 @@ export function isLive(src: DecoderSource): src is LiveSource {
   return src === 'line' || src === 'mic'
 }
 
-export interface DecodeSettings {
-  centerHz: number
-  bandwidthHz: number
-  thresholdMode: 'auto' | 'manual'
-  /** manual threshold in dBFS (-60 … 0) — shown to the operator in dB, converted for the engine */
-  manualThresholdDb: number
-  minSnrDb: number
-  noiseBlankerMs: number
-  speedAveraging: number
-  initialWpm: number
-  lockSpeed: boolean
-  /** fine-tuning trims on the automatic decisions (see CwDecoderConfig) */
-  thresholdOffsetDb: number
-  squelch: boolean
-  rejectRtty: boolean
-  letterBreak: number
-  wordBreak: number
-  fadeFollowMs: number
-  /** pass the line / aux input and audio files through to the output (headphones) */
-  monitor: boolean
-  /** pass a live microphone through to the output — off by default (feedback through speakers) */
-  monitorMic: boolean
-  /** monitor gain, 0–2 (unity = 1); the rig's AF gain sets the decoder level, this sets the headphone level */
-  monitorLevel: number
-  /** level the monitor (and recordings) with the AGC so transmit sidetone and receive audio come out at the same volume — off by default */
-  monitorAgc: boolean
-  /** the one-time migration that switched the old leveller-on default off has run */
-  levellerDefaultOff?: boolean
-  /** apply the analog-style bandpass pre-filter before the detector */
-  prefilter: boolean
-  /** remembered line / aux input device (`DEFAULT_DEVICE` = auto: the jack or USB codec if one is recognised, else the browser default) */
-  lineDeviceId: string
-  /** remembered microphone device (`DEFAULT_DEVICE` = browser default) */
-  micDeviceId: string
-  /** remembered output device for the monitor (`DEFAULT_DEVICE` = browser default; needs `setSinkId`) */
-  outputDeviceId: string
-}
-
-/** Sentinel for "browser default / auto" — select items may not use an empty string as a value */
-export const DEFAULT_DEVICE = 'default'
-
 /**
  * Input labels that look like a cable input rather than a microphone. Browsers
  * expose no "line-in" kind, so this is a label heuristic: combo jacks report
@@ -111,59 +72,11 @@ const LOG_LIMIT = 20000
 /** silence this long starts a new line, so separate transmissions don't run together */
 const IDLE_NEWLINE_MS = 5000
 
-function defaultSettings(): DecodeSettings {
-  return {
-    centerHz: DEFAULT_DECODER_CONFIG.centerHz,
-    bandwidthHz: DEFAULT_DECODER_CONFIG.bandwidthHz,
-    thresholdMode: 'auto',
-    manualThresholdDb: -20,
-    minSnrDb: DEFAULT_DECODER_CONFIG.minSnrDb,
-    noiseBlankerMs: DEFAULT_DECODER_CONFIG.noiseBlankerMs,
-    speedAveraging: DEFAULT_DECODER_CONFIG.speedAveraging,
-    initialWpm: DEFAULT_DECODER_CONFIG.initialWpm,
-    lockSpeed: false,
-    thresholdOffsetDb: DEFAULT_DECODER_CONFIG.thresholdOffsetDb,
-    squelch: DEFAULT_DECODER_CONFIG.squelch,
-    rejectRtty: DEFAULT_DECODER_CONFIG.rejectRtty,
-    letterBreak: DEFAULT_DECODER_CONFIG.letterBreak,
-    wordBreak: DEFAULT_DECODER_CONFIG.wordBreak,
-    fadeFollowMs: DEFAULT_DECODER_CONFIG.fadeFollowMs,
-    monitor: true,
-    monitorMic: false,
-    monitorLevel: 1,
-    monitorAgc: false,
-    levellerDefaultOff: true,
-    prefilter: true,
-    lineDeviceId: DEFAULT_DEVICE,
-    micDeviceId: DEFAULT_DEVICE,
-    outputDeviceId: DEFAULT_DEVICE
-  }
-}
-
 export interface AudioDevice {
   deviceId: string
   label: string
 }
 
-
-export interface SignalReport {
-  /** S-units 0–9 from the in-passband signal-to-noise (noise floor ≈ S3, 36 dB over it = S9) */
-  sUnits: number
-  /** dB over S9 */
-  plusDb: number
-  /** RST readability 1–5 from recent decode quality, 0 when nothing is heard */
-  r: number
-  /** RST strength 1–9 */
-  s: number
-  /** RST tone — 9 assumed for a keyed carrier (tone quality is not assessed) */
-  t: number
-  /** '599' style string, or '—' with no signal */
-  rst: string
-  /** fraction of the recent characters that decoded to a known pattern */
-  copyQuality: number
-  /** decoder timing confidence 0..1 (elements clear of the dit/dah and gap boundaries) */
-  confidence: number
-}
 
 /**
  * The signal report of one over, as it stood while that over was being
@@ -354,35 +267,10 @@ let deviceListenerAttached = false
  */
 const canSelectOutput = ref(false)
 
-function toEngineConfig(s: DecodeSettings): Partial<CwDecoderConfig> {
-  return {
-    centerHz: s.centerHz,
-    bandwidthHz: s.bandwidthHz,
-    thresholdMode: s.thresholdMode,
-    manualThreshold: Math.pow(10, s.manualThresholdDb / 20),
-    minSnrDb: s.minSnrDb,
-    noiseBlankerMs: s.noiseBlankerMs,
-    speedAveraging: s.speedAveraging,
-    initialWpm: s.initialWpm,
-    lockSpeed: s.lockSpeed,
-    thresholdOffsetDb: s.thresholdOffsetDb,
-    squelch: s.squelch,
-    rejectRtty: s.rejectRtty,
-    letterBreak: s.letterBreak,
-    wordBreak: s.wordBreak,
-    fadeFollowMs: s.fadeFollowMs
-  }
-}
-
-/** Biquad Q for the pre-filter: Q = f / bandwidth, kept in the 5–50 range a rig's CW filter offers */
-function prefilterQ(s: DecodeSettings): number {
-  return Math.min(50, Math.max(5, s.centerHz / Math.max(20, s.bandwidthHz * 2)))
-}
-
 export function useCwStreamDecoder() {
   const audioOut = useMorseAudio()
   // useState needs the Nuxt instance, so it lives here rather than at module scope
-  const settings = useState<DecodeSettings>('morsey-decode-settings', defaultSettings)
+  const settings = useState<DecodeSettings>('morsey-decode-settings', defaultDecodeSettings)
 
   // ---- settings persistence (after hydration, like useProgress) ----
   if (import.meta.client && !settingsLoaded) {
@@ -395,25 +283,7 @@ export function useCwStreamDecoder() {
       } catch { /* unavailable storage */ }
       try {
         const raw = localStorage.getItem(SETTINGS_KEY)
-        if (raw) {
-          const stored = JSON.parse(raw) as Partial<DecodeSettings> & { deviceId?: string; levellerDefaultOff?: boolean }
-          // v1 had a single "Radio input" device: that was the cable from the rig
-          if (stored.deviceId && !stored.lineDeviceId) stored.lineDeviceId = stored.deviceId
-          delete stored.deviceId
-          // The leveller used to default on and could only be switched while
-          // the Morsey monitor was; a stored "on" from then is the old default,
-          // not a choice (it lifts the band noise in every recording)
-          if (!stored.levellerDefaultOff) {
-            stored.monitorAgc = false
-            stored.levellerDefaultOff = true
-          }
-          const merged = { ...defaultSettings(), ...stored }
-          merged.thresholdOffsetDb = clampThresholdOffset(merged.thresholdOffsetDb)
-          settings.value = merged
-        }
-        for (const k of ['lineDeviceId', 'micDeviceId', 'outputDeviceId'] as const) {
-          if (!settings.value[k]) settings.value[k] = DEFAULT_DEVICE
-        }
+        if (raw) settings.value = restoreDecodeSettings(raw)
       } catch { /* corrupt or unavailable storage: keep defaults */ }
     })
   }
@@ -1016,37 +886,7 @@ export function useCwStreamDecoder() {
     recentChars.value = []
   }
 
-  /**
-   * Signal report in the operator's own terms. Strength follows the S-meter
-   * convention of 6 dB per S-unit with the band noise sitting around S3.
-   * Readability combines how much of the recent copy decoded to known
-   * characters with the decoder's own timing confidence (how far elements
-   * sat from the dit/dah and gap boundaries), so a strong but sloppy fist
-   * and a weak clean one read differently. Very low signal-to-noise caps it.
-   */
-  const report = computed<SignalReport>(() => {
-    const m = meter.value
-    // the meter holds its last reading after Stop, so the report does too (like an S-meter's peak hold)
-    const heard = m.floor > 0 && m.snrDb >= 6
-    const snr = heard ? m.snrDb : 0
-    const sRaw = heard ? 3 + snr / 6 : 0
-    const sUnits = Math.min(9, Math.max(0, sRaw))
-    const plusDb = Math.max(0, Math.round(snr - 36))
-    const recent = recentChars.value
-    const copyQuality = recent.length ? recent.filter(Boolean).length / recent.length : 1
-    const confidence = Math.min(1, Math.max(0, m.confidence))
-    let r = 0
-    if (heard || recent.length) {
-      // unknown patterns weigh most; timing ambiguity trims the rest
-      const score = copyQuality * (0.6 + 0.4 * confidence)
-      r = score >= 0.9 ? 5 : score >= 0.75 ? 4 : score >= 0.55 ? 3 : score >= 0.35 ? 2 : 1
-      if (heard && snr < 8) r = Math.min(r, 3)
-      else if (heard && snr < 10) r = Math.min(r, 4)
-    }
-    const sReport = heard ? Math.max(1, Math.round(sUnits)) : 0
-    const rst = heard ? `${r}${sReport}9` : '—'
-    return { sUnits, plusDb, r, s: sReport, t: 9, rst, copyQuality, confidence }
-  })
+  const report = computed(() => signalReport(meter.value, recentChars.value))
 
   /** Re-seed the timing tracker (e.g. after the operator changes the speed prior). */
   function resetTiming() {
@@ -1067,12 +907,12 @@ export function useCwStreamDecoder() {
   /** Filter/threshold defaults; device choices and monitor routing are wiring, not tuning, and stay */
   function resetSettings() {
     const { lineDeviceId, micDeviceId, outputDeviceId, monitor, monitorMic, monitorLevel, monitorAgc } = settings.value
-    settings.value = { ...defaultSettings(), lineDeviceId, micDeviceId, outputDeviceId, monitor, monitorMic, monitorLevel, monitorAgc }
+    settings.value = { ...defaultDecodeSettings(), lineDeviceId, micDeviceId, outputDeviceId, monitor, monitorMic, monitorLevel, monitorAgc }
   }
 
   /** the Filter & threshold card back to its defaults: pitch, bandwidth, threshold mode and levels */
   function resetFilter() {
-    const d = defaultSettings()
+    const d = defaultDecodeSettings()
     settings.value = {
       ...settings.value,
       centerHz: d.centerHz,
@@ -1085,7 +925,7 @@ export function useCwStreamDecoder() {
 
   /** the Timing & noise blanker card back to its defaults, and the tracker re-seeded from them */
   function resetTimingSettings() {
-    const d = defaultSettings()
+    const d = defaultDecodeSettings()
     settings.value = {
       ...settings.value,
       initialWpm: d.initialWpm,
@@ -1099,7 +939,7 @@ export function useCwStreamDecoder() {
 
   /** put the fine-tuning trims back to centre (the tested defaults) */
   function resetTrims() {
-    const d = defaultSettings()
+    const d = defaultDecodeSettings()
     settings.value = {
       ...settings.value,
       thresholdOffsetDb: d.thresholdOffsetDb,
