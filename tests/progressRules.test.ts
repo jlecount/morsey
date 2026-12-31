@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref, type Ref } from 'vue'
-import { PHRASE_MASTERY, UNLOCK_WINDOW, useProgress } from '../app/composables/useProgress'
+import { PHRASE_MASTERY, UNLOCK_WINDOW, parseProgressJson, useProgress } from '../app/composables/useProgress'
 import { PHRASE_TIERS } from '../app/utils/abbreviations'
 import { KOCH_ORDER, TOTAL_LESSONS } from '../app/utils/morse'
 
@@ -129,6 +129,73 @@ describe('daily streak and history', () => {
       { answers: 4, correct: 3, xp: 30 },
       { answers: 2, correct: 2, xp: 20 }
     ])
+  })
+})
+
+describe('practice days are the operator\'s own, wherever they are', () => {
+  /** practise at these local times, in this time zone */
+  function practise(zone: string, times: [month: number, day: number, hour: number][], saved = {}) {
+    vi.stubEnv('TZ', zone)
+    const p = useProgress()
+    Object.assign(p.progress.value, saved)
+    for (const [month, day, hour] of times) {
+      vi.setSystemTime(new Date(2026, month - 1, day, hour))
+      p.addXp(10)
+    }
+    return p.progress.value
+  }
+
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it.each([
+    ['America/New_York', 18, 21], // the second evening is already the next day in UTC
+    ['Asia/Tokyo', 20, 7], // the second morning is still the day before in UTC
+    ['UTC', 0, 23]
+  ])('%s: two days running is a streak of two, filed under those two days', (zone, first, second) => {
+    const p = practise(zone, [[6, 10, first], [6, 11, second]])
+    expect(p.streakDays).toBe(2)
+    expect(Object.keys(p.history)).toEqual(['2026-06-10', '2026-06-11'])
+  })
+
+  it('an evening and the next morning are two days, a morning and that evening are one', () => {
+    expect(practise('America/New_York', [[6, 10, 21], [6, 11, 7]]).streakDays).toBe(2)
+    shared.clear()
+    expect(practise('America/New_York', [[6, 10, 7], [6, 10, 21]]).streakDays).toBe(1)
+  })
+
+  it('survives the clocks changing, late in the evening of a 23 and a 25 hour day', () => {
+    expect(practise('America/New_York', [[3, 7, 23], [3, 8, 23], [3, 9, 0]]).streakDays).toBe(3)
+    shared.clear()
+    expect(practise('America/New_York', [[10, 31, 0], [11, 1, 23], [11, 2, 23]]).streakDays).toBe(3)
+  })
+
+  it('still ends a streak after a missed day', () => {
+    expect(practise('America/New_York', [[6, 10, 21], [6, 12, 21]]).streakDays).toBe(1)
+  })
+
+  describe('a streak saved with UTC dates carries on', () => {
+    const old = (lastPracticeDay: string) => ({ streakDays: 9, lastPracticeDay, localDays: false })
+
+    it('west of UTC, where the saved day can be tomorrow', () => {
+      expect(practise('America/New_York', [[6, 10, 22]], old('2026-06-11')).streakDays).toBe(9)
+      shared.clear()
+      expect(practise('America/New_York', [[6, 11, 21], [6, 12, 21]], old('2026-06-11')).streakDays).toBe(10)
+    })
+
+    it('east of UTC, where it can be a day behind, but only for the first step', () => {
+      // practised on the morning of the 10th, saved as the 9th
+      const p = practise('Asia/Tokyo', [[6, 11, 20]], old('2026-06-09'))
+      expect(p.streakDays).toBe(10)
+      vi.setSystemTime(new Date(2026, 5, 13, 20))
+      useProgress().addXp(10)
+      expect(p.streakDays).toBe(1)
+    })
+
+    it('and a backup from before the change is known to hold UTC dates', () => {
+      const backup = { xp: 10, koch: { lesson: 1 }, streakDays: 9, lastPracticeDay: '2026-06-09' }
+      const r = parseProgressJson(JSON.stringify(backup))
+      expect('state' in r && r.state.localDays).toBe(false)
+    })
   })
 })
 
