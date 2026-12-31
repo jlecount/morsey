@@ -60,7 +60,7 @@ Site-wide head lives in `app.vue`: title template (`<page> · Morsey`), canonica
 
 ## Pull requests and CI
 
-`.github/workflows/ci.yml` runs `test`, `typecheck` and `build` in parallel on every pull request. Two rulesets on `main` (repo Settings → Rules): **main: protect history** (no force-push or deletion, nobody exempt) and **main: pull requests** (changes come through a PR, those three checks pass on an up-to-date branch, squash only; admins may bypass, so Tyler can still push directly). The checks are required by job name: rename one and the ruleset must change with it. Never switch CI to `pull_request_target` — it would run fork code with a write token. Contributor-facing rules live in `CONTRIBUTING.md`; keep its command list equal to the CI jobs.
+`.github/workflows/ci.yml` runs `test`, `typecheck` and `build` in parallel on every pull request. Two rulesets on `main` (repo Settings → Rules): **main: protect history** (no force-push or deletion, nobody exempt) and **main: pull requests** (changes come through a PR, those three checks pass on an up-to-date branch; admins may bypass, so Tyler can still push directly). PRs land as **merge commits**; squash and rebase are switched off so contributors keep their own commits and credit (Tyler, Dec 2026). The checks are required by job name: rename one and the ruleset must change with it. Never switch CI to `pull_request_target` — it would run fork code with a write token. Contributor-facing rules live in `CONTRIBUTING.md`; keep its command list equal to the CI jobs.
 
 ## Deployment
 

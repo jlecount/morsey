@@ -40,7 +40,7 @@ pnpm run generate
 - Keep it to one topic. Two unrelated changes are easier to review as two pull requests.
 - Leave **Allow edits by maintainers** ticked, so small fixes can be pushed to your branch.
 - The first time you contribute, the checks wait for a maintainer to start them.
-- Pull requests are squashed into one commit credited to you, and merging deploys to [morsey.net](https://morsey.net/) straight away.
+- Your commits are merged as they are, under your name, so give them messages that say what changed and why. Merging deploys to [morsey.net](https://morsey.net/) straight away.
 
 ## License
 
