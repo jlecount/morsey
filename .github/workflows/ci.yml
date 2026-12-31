@@ -1,6 +1,7 @@
 name: CI
 
-# Runs on every pull request, forks included. The job names are the required
+# Runs on every pull request, forks included, and again on main before each
+# deploy (deploy.yml calls it). The job names are the required
 # checks in the "main: pull requests" ruleset; rename one and merging blocks
 # until the ruleset is changed to match.
 #
@@ -9,13 +10,18 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      pages-artifact:
+        description: Keep the checked build for deploy-pages
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,7 +38,7 @@ jobs:
           - name: typecheck
             run: pnpm exec nuxt typecheck
           - name: build
-            run: pnpm exec nuxt build --preset github_pages # as deploy.yml
+            run: pnpm exec nuxt build --preset github_pages
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,4 +57,10 @@ jobs:
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
         env:
+          # Served from the custom domain root (morsey.net), not /<repo>/
           NUXT_APP_BASE_URL: /
+
+      - if: inputs.pages-artifact && matrix.name == 'build'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: .output/public
