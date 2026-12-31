@@ -55,12 +55,12 @@ interface Day {
 const days = computed<Day[]>(() => {
   const out: Day[] = []
   for (let i = 29; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86_400_000)
-    const key = d.toISOString().slice(0, 10)
+    const key = dayKey(-i)
+    const [, month, date] = key.split('-').map(Number)
     const entry = progress.value.history[key]
     out.push({
       key,
-      label: `${d.getMonth() + 1}/${d.getDate()}`,
+      label: `${month}/${date}`,
       answers: entry?.answers ?? 0,
       correct: entry?.correct ?? 0,
       xp: entry?.xp ?? 0

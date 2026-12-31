@@ -1,4 +1,5 @@
 import { PHRASE_TIERS } from '~/utils/abbreviations'
+import { dayKey } from '~/utils/day'
 import { KOCH_ORDER, TOTAL_LESSONS } from '~/utils/morse'
 
 /** Rolling-window size and accuracy bar to unlock the next Koch character. */
@@ -13,6 +14,8 @@ export interface ProgressState {
   xp: number
   streakDays: number
   lastPracticeDay: string | null
+  /** `lastPracticeDay` is a local date; before Jan 2027 it was the UTC one */
+  localDays: boolean
   bestCombo: number
   totalAnswers: number
   totalCorrect: number
@@ -76,6 +79,7 @@ function defaultState(): ProgressState {
     xp: 0,
     streakDays: 0,
     lastPracticeDay: null,
+    localDays: true,
     bestCombo: 0,
     totalAnswers: 0,
     totalCorrect: 0,
@@ -118,7 +122,8 @@ function mergeSaved(saved: Partial<ProgressState>): ProgressState {
     settings: { ...base.settings, ...saved.settings },
     chars: saved.chars ?? {},
     phraseStreaks: saved.phraseStreaks ?? {},
-    history: saved.history ?? {}
+    history: saved.history ?? {},
+    localDays: saved.localDays ?? false
   }
 }
 
@@ -249,16 +254,21 @@ export function useProgress() {
   // ---- Mutations -----------------------------------------------------------
 
   function touchStreak() {
-    const today = new Date().toISOString().slice(0, 10)
     const p = progress.value
-    if (p.lastPracticeDay === today) return
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-    p.streakDays = p.lastPracticeDay === yesterday ? p.streakDays + 1 : 1
+    const today = dayKey()
+    const last = p.lastPracticeDay ?? ''
+    // "Tomorrow" is a day already counted, seen after flying west or left
+    // over from UTC dates
+    if (last === today || last === dayKey(1)) return
+    // A UTC date can also be a day behind (a morning in Tokyo), so the first
+    // step from one to a local date gets an extra day rather than end a streak
+    p.streakDays = last >= dayKey(p.localDays ? -1 : -2) && last < today ? p.streakDays + 1 : 1
     p.lastPracticeDay = today
+    p.localDays = true
   }
 
   function todayEntry() {
-    const key = new Date().toISOString().slice(0, 10)
+    const key = dayKey()
     const p = progress.value
     const entry = p.history[key] ?? { answers: 0, correct: 0, xp: 0 }
     p.history[key] = entry
