@@ -7,6 +7,8 @@
  *   node scripts/cw-bench.ts --wav dir        # also write each scenario at 48 kHz, to listen to
  *                                             # or to feed the live page through Chrome's fake capture
  *   node scripts/cw-bench.ts --only novice    # scenarios whose id contains "novice"
+ *   node scripts/cw-bench.ts --check          # fail if anything is worse than cw-bench-floor.json (CI)
+ *   node scripts/cw-bench.ts --update-floor   # record today's numbers as the new floor
  *
  * Per scenario:
  *  - copy   character accuracy with spacing removed (1 − edit distance / length)
@@ -291,3 +293,38 @@ if (takeRows.length) {
   console.log(`phrases copied ${found}/${wanted}, characters printed ${takeRows.reduce((a, r) => a + r.chars, 0)}`)
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ rows, takeRows }, null, 2))
+
+// --- the floor: a decoder change may trade one number for another, but not unnoticed ----
+interface Floor { scenarios: Record<string, { copy: number | null; junk: number }>; takes: Record<string, { found: number; chars: number }> }
+const floorFile = join(import.meta.dirname, 'cw-bench-floor.json')
+/** give or take one character in fifty, so a rounding difference between machines is not a failure */
+const TOLERANCE = 0.02
+if (!only && args.includes('--update-floor')) {
+  const floor: Floor = {
+    scenarios: Object.fromEntries(rows.map(r => [r.id, { copy: Number.isNaN(r.copy) ? null : Number(r.copy.toFixed(3)), junk: r.junk }])),
+    takes: Object.fromEntries(takeRows.map(r => [r.file, { found: r.found, chars: r.chars }]))
+  }
+  writeFileSync(floorFile, JSON.stringify(floor, null, 2) + '\n')
+  console.log(`floor written to ${floorFile}`)
+} else if (!only && args.includes('--check')) {
+  const floor = JSON.parse(readFileSync(floorFile, 'utf8')) as Floor
+  const worse: string[] = []
+  for (const [id, f] of Object.entries(floor.scenarios)) {
+    const r = rows.find(x => x.id === id)
+    if (!r) { worse.push(`${id}: no longer run`); continue }
+    if (f.copy !== null && !(r.copy >= f.copy - TOLERANCE)) worse.push(`${id}: copy ${pct(r.copy).trim()}, was ${pct(f.copy).trim()}`)
+    if (r.junk > f.junk) worse.push(`${id}: ${r.junk} junk characters, was ${f.junk}`)
+  }
+  for (const [file, f] of Object.entries(floor.takes)) {
+    const r = takeRows.find(x => x.file === file)
+    if (!r) { worse.push(`${file}: no longer run`); continue }
+    if (r.found < f.found) worse.push(`${file}: ${r.found} phrases, was ${f.found}`)
+    if (r.chars > f.chars * 1.2 + 2) worse.push(`${file}: ${r.chars} characters printed, was ${f.chars}`)
+  }
+  if (worse.length) {
+    console.error(`\nWorse than the recorded floor:\n  ${worse.join('\n  ')}\nIf the trade is worth it, run with --update-floor and say why in the pull request.`)
+    process.exitCode = 1
+  } else {
+    console.log('\nNothing is worse than the recorded floor.')
+  }
+}

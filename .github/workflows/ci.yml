@@ -34,7 +34,7 @@ jobs:
       matrix:
         include:
           - name: test
-            run: pnpm test
+            run: pnpm test && pnpm run bench --check
           - name: typecheck
             run: pnpm exec nuxt typecheck
           - name: build
@@ -61,9 +61,9 @@ jobs:
           NUXT_APP_BASE_URL: /
 
       # Part of `build`, so what is tested is the build that gets deployed
-      - name: Install headless Chromium
+      - name: Install headless browsers
         if: matrix.name == 'build'
-        run: pnpm exec playwright-core install --with-deps --only-shell chromium
+        run: pnpm exec playwright-core install --with-deps --only-shell chromium firefox
 
       - name: Browser tests
         if: matrix.name == 'build'

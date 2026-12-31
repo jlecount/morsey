@@ -8,5 +8,5 @@ Closes #
 
 <!-- Browser and OS. For hardware: the key or adapter you used, and anything you could not test. -->
 
-- [ ] `pnpm test`, `pnpm exec nuxt typecheck`, `pnpm run generate` and `pnpm run test:browser` pass
+- [ ] `pnpm test`, `pnpm run bench --check`, `pnpm exec nuxt typecheck`, `pnpm run generate` and `pnpm run test:browser` pass
 - [ ] Tests and docs updated where behaviour changed
